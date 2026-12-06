@@ -20,7 +20,6 @@
             </div>
             <div class="header-actions">
                 <a class="btn-link" href="/">Strona główna</a>
-                <a class="btn-link" href="/eloquent">Eloquent</a>
             </div>
         </header>
 

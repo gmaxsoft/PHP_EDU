@@ -86,7 +86,6 @@ php -S localhost:8080 -t public public/router.php
 - `http://localhost:8080/customers` – lista firm (CRUD, Eloquent + DataTables)
 - `http://localhost:8080/customers/create` – dodawanie
 - `http://localhost:8080/customers/{id}/edit` – edycja
-- `http://localhost:8080/eloquent` – sandbox przykładów ORM Eloquent
 
 ## Podgląd SQL: `symfony/var-dumper` + `->dd()` / `->ddRawSql()`
 
@@ -95,13 +94,11 @@ W tym projekcie ich domyślnie **nie ma** (to nie pełny Laravel) — trzeba do�
 
 ### 1. Instalacja
 
-Z katalogu `MVC`:
+Z katalogu `MVC-Composer`:
 
 ```bash
 composer require symfony/var-dumper --dev
 ```
-
-(`--dev` wystarczy do nauki; na produkcji nie jest potrzebny.)
 
 ### 2. Helpery `dump` / `dd` w `bootstrap.php`
 
@@ -134,24 +131,7 @@ if (!function_exists('dd')) {
 }
 ```
 
-Bez tego `Customer::query()->dd()` rzuci: *Call to undefined function dd()*.
-
-### 3. Użycie w `EloquentExamplesController.php`
-
-Plik: `src/Controllers/EloquentExamplesController.php`, metoda `index()`.
-
-Zakomentuj aktywny blok z `->get()`, a zamiast niego np.:
-
-```php
-// Pokazuje SQL + bindingi i KOŃCZY skrypt (nie renderuje widoku Blade)
-Customer::query()
-    ->with('regon')   // with i tak odpali osobne zapytanie – dd() widać głównie SQL główny
-    ->orderBy('name')
-    ->limit(5)
-    ->dd();
-```
-
-Albo SQL z wstawionymi wartościami (czytelniejszy):
+### 3. Użycie (np. tymczasowo w `CustomersController`)
 
 ```php
 Customer::query()
@@ -161,29 +141,7 @@ Customer::query()
     ->ddRawSql();
 ```
 
-Albo bez przerywania strony – tylko dump, potem dalej Twój `$result`:
-
-```php
-$query = Customer::query()->whereKey(1);
-
-$query->dump();        // SQL + bindings, skrypt jedzie dalej
-$query->dumpRawSql();  // pełny SQL
-
-$result = $query->first()?->toArray();
-```
-
-Dla przykładu `first()` / `find(1)` z sandboxa:
-
-```php
-Customer::query()->ddRawSql();           // select * from `customers`
-Customer::query()->whereKey(1)->dd();  // select * ... where `id` = ?  + bindings [1]
-```
-
-**Uwaga:** `->dd()` / `->ddRawSql()` robią `exit` — na `/eloquent` zobaczysz dump w przeglądarce / w odpowiedzi HTTP, **bez** JSON z widoku. To OK do nauki SQL.
-
-### 4. Alternatywa bez `var-dumper` (już działa)
-
-Jeśli nie chcesz instalować paczki, w kontrolerze:
+Albo bez `var-dumper`:
 
 ```php
 $query = Customer::query()->orderBy('name')->limit(5);
@@ -194,5 +152,3 @@ $result = [
     'raw' => method_exists($query, 'toRawSql') ? $query->toRawSql() : null,
 ];
 ```
-
-Wynik zobaczysz normalnie na `/eloquent` jako JSON.
