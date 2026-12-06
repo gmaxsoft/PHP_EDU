@@ -41,6 +41,10 @@ Composer/
 ├── .env / .env.example
 ├── bootstrap.php
 ├── composer.json
+├── database/
+│   ├── migrate.php
+│   ├── migrations/
+│   └── seeders/
 ├── public/
 │   └── index.php
 ├── src/
@@ -51,12 +55,29 @@ Composer/
 └── vendor/
 ```
 
-## Uruchomienie
+## Baza danych (fikcyjne tabele)
+
+Po poprawnym `.env` i utworzeniu bazy MySQL:
 
 ```bash
-php -S localhost:8080 -t public
+php database/migrate.php
 ```
 
-Otwórz `http://localhost:8080`.
+Tworzy i zasiewa:
 
-Połączenie Capsule jest gotowe w `bootstrap.php` – modele Eloquent możesz dodać w `src/Models` gdy baza będzie skonfigurowana.
+| Tabela | Opis |
+|--------|------|
+| `customers` | 200 firm (KRS, NIP, adres) |
+| `customers_regon` | dane REGON 1:1 do `customers` |
+| `customers_pomoc` | pomoc de minimis (bez FK – może być niespójna) |
+
+## Uruchomienie HTTP
+
+```bash
+php -S localhost:8080 -t public public/router.php
+```
+
+- `http://localhost:8080` – start
+- `http://localhost:8080/customers` – lista firm (CRUD, Eloquent + DataTables)
+- `http://localhost:8080/customers/create` – dodawanie
+- `http://localhost:8080/customers/{id}/edit` – edycja

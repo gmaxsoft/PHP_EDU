@@ -1,7 +1,20 @@
+# Zależności i cache
 /vendor/
 /storage/cache/
-.env
+/storage/logs/
 .phpunit.cache/
+
+# Dane wrażliwe / środowisko
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+auth.json
+secrets.*
+
+# IDE / system
 .idea/
 .vscode/
 *.log
