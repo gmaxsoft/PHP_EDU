@@ -20,12 +20,6 @@ php -v
 composer --version
 ```
 
-## Mapa kompetencji
-
-Zanim powstanie kontroler, potrzebny jest język. Laravel woła zwykłe klasy. Kontener wstrzykuje zależności, ale nie wymyśla typów, wyjątków ani przestrzeni nazw.
-
-Pełna mapa, tabela znaczenia (podstawowe, ważne, zaawansowane) i związki między kompetencjami: [01-mapa-kompetencji/README.md](01-mapa-kompetencji/README.md).
-
 ## Struktura
 
 ```text
