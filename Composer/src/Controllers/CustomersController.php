@@ -11,11 +11,17 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 use Throwable;
 
 /**
- * CRUD firm – lista DataTables + formularze Eloquent.
+ * Kontroler firm (CRUD).
+ *
+ * Obsługuje listę DataTables, formularze Blade oraz zapis przez Eloquent.
  */
 final class CustomersController
 {
-    /** @var list<string> */
+    /**
+     * Kolumny, po których wolno sortować listę w DataTables.
+     *
+     * @var list<string>
+     */
     private const SORTABLE = [
         'id',
         'name',
@@ -26,6 +32,9 @@ final class CustomersController
         'postal_code',
     ];
 
+    /**
+     * Przyjmuje silnik Blade i uruchamia sesję PHP (komunikaty flash).
+     */
     public function __construct(
         private BladeOne $blade,
     ) {
@@ -34,6 +43,11 @@ final class CustomersController
         }
     }
 
+    /**
+     * Wyświetla stronę listy firm (customers.index).
+     *
+     * Przekazuje nazwę aplikacji, adres JSON dla DataTables oraz komunikat flash.
+     */
     public function index(): void
     {
         echo $this->blade->run('customers.index', [
@@ -43,6 +57,12 @@ final class CustomersController
         ]);
     }
 
+    /**
+     * Zwraca JSON dla DataTables (server-side).
+     *
+     * Obsługuje: paginację (start/length), wyszukiwanie, sortowanie,
+     * dołączenie REGON oraz flagę pomocy (Tak/Nie) przez EXISTS po KRS/NIP.
+     */
     public function data(): void
     {
         header('Content-Type: application/json; charset=utf-8');
@@ -59,12 +79,16 @@ final class CustomersController
 
         $recordsTotal = Customer::query()->count();
 
+        // Czy firma ma rekord pomocy (dopasowanie po KRS lub NIP – bez FK).
         $hasPomocSql = 'EXISTS (
             SELECT 1 FROM customers_pomoc p
             WHERE p.krs = customers.krs
                OR (customers.nip IS NOT NULL AND customers.nip != \'\' AND p.nip = customers.nip)
         )';
 
+        /**
+         * Domknięcie: dokłada warunek LIKE do zapytania, gdy użytkownik czegoś szuka.
+         */
         $applySearch = static function ($query) use ($search): void {
             if ($search === '') {
                 return;
@@ -102,6 +126,9 @@ final class CustomersController
             ->take($length)
             ->get();
 
+        /**
+         * Mapowanie modeli Eloquent na wiersze JSON czytelne dla DataTables.
+         */
         $data = $rows->map(static function (Customer $customer): array {
             return [
                 'id' => $customer->id,
@@ -124,6 +151,12 @@ final class CustomersController
         ], JSON_UNESCAPED_UNICODE);
     }
 
+    /**
+     * Pokazuje profil jednej firmy.
+     *
+     * Łączy customers z customers_regon (LEFT JOIN) oraz dopasowuje
+     * customers_pomoc po KRS/NIP (tabela pomocy nie ma klucza obcego).
+     */
     public function show(int $id): void
     {
         // JOIN customers + customers_regon (1:1 po customer_id)
@@ -157,7 +190,7 @@ final class CustomersController
             $this->redirect('/customers');
         }
 
-        // JOIN / dopasowanie pomocy po KRS lub NIP (brak FK w customers_pomoc)
+        // Dopasowanie pomocy po KRS lub NIP (brak FK w customers_pomoc)
         $pomocQuery = CustomerPomoc::query()
             ->where(function ($q) use ($profile): void {
                 $q->where('krs', $profile->krs);
@@ -177,6 +210,9 @@ final class CustomersController
         ]);
     }
 
+    /**
+     * Pokazuje pusty formularz dodawania firmy (GET /customers/create).
+     */
     public function create(): void
     {
         echo $this->blade->run('customers.form', [
@@ -196,6 +232,12 @@ final class CustomersController
         ]);
     }
 
+    /**
+     * Zapisuje nową firmę (POST /customers).
+     *
+     * Waliduje dane; przy błędzie wraca do formularza, przy sukcesie
+     * tworzy rekord Eloquent i przekierowuje na listę.
+     */
     public function store(): void
     {
         $payload = $this->validatedPayload($errors);
@@ -230,6 +272,9 @@ final class CustomersController
         }
     }
 
+    /**
+     * Pokazuje formularz edycji istniejącej firmy (GET /customers/{id}/edit).
+     */
     public function edit(int $id): void
     {
         $customer = Customer::query()->find($id);
@@ -249,6 +294,12 @@ final class CustomersController
         ]);
     }
 
+    /**
+     * Aktualizuje firmę (POST /customers/{id}).
+     *
+     * Waliduje dane (z ignorowaniem własnego KRS przy unikalności),
+     * zapisuje przez Eloquent i wraca na listę.
+     */
     public function update(int $id): void
     {
         $customer = Customer::query()->find($id);
@@ -292,6 +343,11 @@ final class CustomersController
         }
     }
 
+    /**
+     * Usuwa zaznaczone firmy (POST /customers/delete).
+     *
+     * Oczekuje tablicy ids[] z formularza (checkboxy na liście).
+     */
     public function destroyMany(): void
     {
         $ids = $_POST['ids'] ?? [];
@@ -316,7 +372,12 @@ final class CustomersController
     }
 
     /**
-     * @param array<string, string> $errors
+     * Waliduje i czyści dane z formularza POST.
+     *
+     * Sprawdza nazwę, format KRS/NIP oraz unikalność KRS w bazie.
+     * $ignoreId – przy edycji pomija bieżący rekord przy teście unikalności.
+     *
+     * @param array<string, string>|null $errors
      * @return array{name: string, krs: string, nip: ?string, street: ?string, postal_code: ?string, city: ?string}
      */
     private function validatedPayload(?array &$errors, ?int $ignoreId = null): array
@@ -361,12 +422,19 @@ final class CustomersController
         ];
     }
 
+    /**
+     * Zapisuje jednorazowy komunikat do sesji (sukces / błąd).
+     */
     private function flash(string $type, string $message): void
     {
         $_SESSION['flash'] = ['type' => $type, 'message' => $message];
     }
 
-    /** @return array{type: string, message: string}|null */
+    /**
+     * Pobiera komunikat flash z sesji i od razu go usuwa (jednorazowy).
+     *
+     * @return array{type: string, message: string}|null
+     */
     private function pullFlash(): ?array
     {
         $flash = $_SESSION['flash'] ?? null;
@@ -375,10 +443,12 @@ final class CustomersController
         return is_array($flash) ? $flash : null;
     }
 
+    /**
+     * Przekierowuje przeglądarkę pod wskazany adres i kończy skrypt.
+     */
     private function redirect(string $path): never
     {
         header('Location: ' . $path);
         exit;
     }
 }
-
