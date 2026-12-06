@@ -17,6 +17,7 @@
             <p>Silnik widoków: BladeOne · konfiguracja: .env · ORM: Eloquent · siatka: DataTables (JSON z Eloquent)</p>
             <div class="home-actions">
                 <a class="btn-primary" href="/customers">Lista firm</a>
+                <a class="btn-link" href="/eloquent">Eloquent</a>
             </div>
         </section>
     </div>

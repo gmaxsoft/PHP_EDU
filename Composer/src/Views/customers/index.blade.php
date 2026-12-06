@@ -18,7 +18,10 @@
                 <h1>Firmy (CRUD + Eloquent)</h1>
                 <p class="lead">Lista z wyszukiwaniem, sortowaniem, paginacją oraz pełnym CRUD.</p>
             </div>
-            <a class="btn-link" href="/">Strona główna</a>
+            <div class="header-actions">
+                <a class="btn-link" href="/">Strona główna</a>
+                <a class="btn-link" href="/eloquent">Eloquent</a>
+            </div>
         </header>
 
         @if ($flash)

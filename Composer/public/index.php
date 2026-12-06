@@ -9,6 +9,7 @@ declare(strict_types=1);
 $app = require_once dirname(__DIR__) . '/bootstrap.php';
 
 use App\Controllers\CustomersController;
+use App\Controllers\EloquentExamplesController;
 use App\Controllers\HomeController;
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -19,6 +20,11 @@ $customers = new CustomersController($app['blade']);
 
 if ($path === '/') {
     (new HomeController($app['blade']))->index();
+    return;
+}
+
+if ($path === '/eloquent' && $method === 'GET') {
+    (new EloquentExamplesController($app['blade']))->index();
     return;
 }
 

@@ -360,6 +360,33 @@ div.dt-container .dt-paging .dt-paging-button.current {
     line-height: 1.5;
 }
 
+.code-dump {
+    margin: 0;
+    padding: 1rem 1.1rem;
+    border-radius: 10px;
+    background: #f7fafc;
+    border: 1px solid var(--line);
+    font-family: "IBM Plex Mono", Consolas, monospace;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.howto {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.howto code {
+    color: var(--text);
+    font-family: "IBM Plex Mono", Consolas, monospace;
+    font-size: 0.88em;
+}
+
 .table-wrap {
     overflow-x: auto;
 }
