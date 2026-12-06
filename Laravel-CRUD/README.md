@@ -54,6 +54,8 @@ Migracje + seed:
 php artisan migrate --seed
 ```
 
+Szczegóły (nowa tabela, `ALTER`, seedery, factory): [MIGRATION.md](./MIGRATION.md).
+
 Tworzy i zasiewa:
 
 | Tabela | Opis |
@@ -98,6 +100,11 @@ Plik: `app/Http/Controllers/EloquentExamplesController.php`
 
 Odkomentuj jeden przykład, zakomentuj aktywny, odśwież `/eloquent`.
 
+Instrukcje zapytań + SQL (`ddRawSql`): [Eloquent.md](./Eloquent.md).  
+Instrukcja szablonów Blade: [BLADE.md](./BLADE.md).  
+Migracje / seed / factory: [MIGRATION.md](./MIGRATION.md).  
+Service Container / DI: [SERVICE-CONTAINER.md](./SERVICE-CONTAINER.md).
+
 Podgląd SQL (w Laravel bez dodatkowej instalacji):
 
 ```php
@@ -125,6 +132,10 @@ Laravel-CRUD/
 │   ├── migrations/
 │   ├── seeders/
 │   └── sql/
+├── MIGRATION.md                # podstawy migracji Laravel 13
+├── Eloquent.md                 # zapytania Eloquent + SQL (ddRawSql)
+├── BLADE.md                    # składnia i dyrektywy Blade
+├── SERVICE-CONTAINER.md        # Service Container i DI
 ├── public/css/app.css
 ├── resources/views/
 ├── routes/web.php

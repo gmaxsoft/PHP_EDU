@@ -29,7 +29,7 @@ class EloquentExamplesController extends Controller
             ->with('regon')
             ->orderBy('name')
             ->limit(5)
-            ->get()
+            ->get() // Odpowiednik "select * from `customers` order by `name` asc limit 5"
             ->map(static function (Customer $c): array {
                 return [
                     'id' => $c->id,
@@ -42,9 +42,41 @@ class EloquentExamplesController extends Controller
             })
             ->all();
 
+        // --- ten sam JOIN, ale bez mapowania (pełny model → toArray) ---
+        // $title = 'with(regon) – normalnie, bez ręcznego map';
+        // $result = Customer::query()
+        //     ->with('regon')
+        //     ->orderBy('name')
+        //     ->limit(5)
+        //     ->get()
+        //     ->toArray();
+
         // ============================================================
         // INNE PRZYKŁADY – odkomentuj JEDEN, zakomentuj aktywny powyżej
         // ============================================================
+
+        // --- 0) dd() / ddRawSql() – TYLKO na query, NIE na get()/all() ---
+        // ZŁE:  ->get()->all()->ddRawSql();   // all() zwraca array → błąd
+        // DOBRE: wołasz ddRawSql() ZANIM odpalisz get()/first()
+        //
+        // $title = 'ddRawSql() – SQL z wartościami (kończy skrypt, bez widoku)';
+        // Customer::query()
+        //     ->where('city', 'Warszawa')
+        //     ->orderBy('name')
+        //     ->limit(10)
+        //     ->ddRawSql();
+        //
+        // $title = 'dd() – SQL + bindings (kończy skrypt)';
+        // Customer::query()
+        //     ->with('regon')
+        //     ->orderBy('name')
+        //     ->limit(5)
+        //     ->dd();
+        //
+        // dump bez exit (skrypt idzie dalej):
+        // $query = Customer::query()->where('city', 'Warszawa')->limit(10);
+        // $query->dumpRawSql();
+        // $result = $query->get()->toArray();
 
         // --- 1) Wszystkie firmy ---
         // $title = 'all() – wszystkie rekordy';
@@ -136,9 +168,6 @@ class EloquentExamplesController extends Controller
         //     'sql' => Customer::query()->with('regon')->where('city', 'Kraków')->toSql(),
         //     'bindings' => Customer::query()->where('city', 'Kraków')->getBindings(),
         // ];
-
-        // --- 12) ddRawSql() – wymaga symfony/var-dumper (patrz README) ---
-        // Customer::query()->where('city', 'Warszawa')->limit(10)->ddRawSql();
 
         return view('eloquent.index', [
             'title' => $title,
