@@ -1,4 +1,6 @@
 /vendor/
+/storage/cache/
+.env
 .phpunit.cache/
 .idea/
 .vscode/

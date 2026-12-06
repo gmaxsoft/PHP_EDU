@@ -1,45 +1,62 @@
 # Zalążek projektu MVC
 
-Prosty szkielet aplikacji w PHP ze strukturą **MVC** (Model–View–Controller – model, widok, kontroler), zainicjowany Composerem 2.
+Prosty szkielet aplikacji w PHP ze strukturą **MVC**, Composer 2 oraz zależnościami:
 
-## Założenia
+- `vlucas/phpdotenv` – konfiguracja z pliku `.env`
+- `illuminate/database` – Capsule / Eloquent (MySQL)
+- `eftec/bladeone` – szablony Blade poza Laravel
 
-- Brak zewnętrznych zależności (`require` zawiera tylko `php`).
-- Autoload PSR-4: przestrzeń `App\` → katalog `src/`.
-- Punkt wejścia HTTP: `public/index.php`.
+## Wymagania
+
+- PHP >= 8.3
+- Composer 2
+- MySQL (lokalna baza testowa)
+
+## Instalacja
+
+```bash
+cd Composer
+composer install
+copy .env.example .env
+```
+
+Uzupełnij w `.env` hasło i nazwę bazy:
+
+```env
+DB_DATABASE=composer_mvc
+DB_USERNAME=root
+DB_PASSWORD=twoje_haslo
+```
+
+Utwórz bazę w MySQL (jeśli jeszcze nie istnieje), np.:
+
+```sql
+CREATE DATABASE composer_mvc CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
 ## Struktura
 
 ```text
 Composer/
+├── .env / .env.example
 ├── bootstrap.php
 ├── composer.json
 ├── public/
 │   └── index.php
 ├── src/
 │   ├── Controllers/
-│   │   └── HomeController.php
 │   ├── Models/
-│   │   └── Message.php
-│   └── Views/
-│       └── home.php
-└── README.md
+│   └── Views/          # szablony *.blade.php
+├── storage/cache/views/
+└── vendor/
 ```
 
 ## Uruchomienie
-
-Z katalogu `Composer`:
 
 ```bash
 php -S localhost:8080 -t public
 ```
 
-Następnie otwórz `http://localhost:8080`.
+Otwórz `http://localhost:8080`.
 
-Opcjonalnie, gdy zechcesz skorzystać z autoloadera Composera zamiast `bootstrap.php`:
-
-```bash
-composer dump-autoload
-```
-
-(nie instaluje pakietów – generuje tylko `vendor/autoload.php` na podstawie mapy PSR-4).
+Połączenie Capsule jest gotowe w `bootstrap.php` – modele Eloquent możesz dodać w `src/Models` gdy baza będzie skonfigurowana.
