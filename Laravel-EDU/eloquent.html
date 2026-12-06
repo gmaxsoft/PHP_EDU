@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eloquent – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html" class="active">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Laravel Eloquent – przykłady (Laravel 13)</h1>
+        <p>Eloquent to Active Record ORM Laravela. Model ≈ tabela; instancja ≈ wiersz. Poniżej zestaw praktycznych przykładów, w tym klasyczny problem <strong>N+1</strong>.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#model">Model</a></li>
+                        <li><a href="#crud">CRUD</a></li>
+                        <li><a href="#query">Query builder</a></li>
+                        <li><a href="#relacje">Relacje</a></li>
+                        <li><a href="#nplus1">Problem N+1</a></li>
+                        <li><a href="#eager">Eager loading</a></li>
+                        <li><a href="#scopes">Scopes</a></li>
+                        <li><a href="#mutatory">Casts / accessors</a></li>
+                        <li><a href="#soft">Soft deletes</a></li>
+                        <li><a href="#transakcje">Transakcje i chunk</a></li>
+                        <li><a href="#checklist">Checklist wydajności</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="model">Model</h2>
+        <div class="code-block"><code>namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
+class User extends Model
+{
+    use HasFactory;
+
+    protected $fillable = ['name', 'email'];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' =&gt; 'datetime',
+            'is_admin' =&gt; 'boolean',
+        ];
+    }
+
+    public function posts(): HasMany
+    {
+        return $this-&gt;hasMany(Post::class);
+    }
+}</code></div>
+        <ul>
+            <li><code>$fillable</code> / <code>$guarded</code> – ochrona mass assignment.</li>
+            <li>W L10+ preferowane <code>casts()</code> jako metoda (jak wyżej).</li>
+            <li>Konwencja tabeli: <code>users</code> dla <code>User</code>; nadpisz <code>$table</code> jeśli inaczej.</li>
+        </ul>
+
+        <h2 id="crud">CRUD</h2>
+        <div class="code-block"><code>// Create
+$product = Product::query()-&gt;create([
+    'name' =&gt; 'Telefon',
+    'description' =&gt; 'Demo',
+    'price' =&gt; 1999.00,
+]);
+
+// Read
+$product = Product::query()-&gt;find(1);
+$product = Product::query()-&gt;findOrFail(1);   // 404 jeśli brak
+$product = Product::query()-&gt;where('sku', 'ABC')-&gt;first();
+
+// Update
+$product-&gt;update(['price' =&gt; 1899.50]);
+// lub:
+$product-&gt;fill(['name' =&gt; 'Telefon X']);
+$product-&gt;save();
+
+// Delete
+$product-&gt;delete();
+Product::query()-&gt;whereKey($id)-&gt;delete();</code></div>
+        <div class="hook-section"><strong>firstOrCreate / updateOrCreate</strong>
+        <div class="code-block"><code>Product::query()-&gt;firstOrCreate(
+    ['sku' =&gt; 'USB-C-65'],
+    ['name' =&gt; 'Ładowarka', 'price' =&gt; 129]
+);
+
+Product::query()-&gt;updateOrCreate(
+    ['sku' =&gt; 'USB-C-65'],
+    ['price' =&gt; 119.00, 'name' =&gt; 'Ładowarka']
+);</code></div></div>
+
+        <h2 id="query">Query builder na modelu</h2>
+        <div class="code-block"><code>Product::query()
+    -&gt;where('price', '&gt;=', 100)
+    -&gt;where(function ($q): void {
+        $q-&gt;where('name', 'like', '%phone%')
+          -&gt;orWhere('description', 'like', '%phone%');
+    })
+    -&gt;orderByDesc('price')
+    -&gt;paginate(20);
+
+// agregacje
+Product::query()-&gt;avg('price');
+Product::query()-&gt;where('active', true)-&gt;count();
+
+// select konkretnych kolumn
+Product::query()-&gt;select(['id', 'name', 'price'])-&gt;get();
+
+// exists / doesntExist
+if (Product::query()-&gt;where('sku', $sku)-&gt;exists()) { /* … */ }</code></div>
+        <p class="anti">Unikaj <code>Product::all()</code> na dużych tabelach — użyj <code>chunk</code> / <code>lazy</code> / paginacji.</p>
+
+        <h2 id="relacje">Relacje</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Relacja</th><th>Metoda</th><th>Przykład</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>1:N</td><td><code>hasMany</code> / <code>belongsTo</code></td><td>User → Posts</td></tr>
+                <tr><td>1:1</td><td><code>hasOne</code> / <code>belongsTo</code></td><td>User → Profile</td></tr>
+                <tr><td>N:N</td><td><code>belongsToMany</code></td><td>Post ↔ Tag</td></tr>
+                <tr><td>Morph</td><td><code>morphMany</code> itd.</td><td>Comment na Post/Video</td></tr>
+            </tbody>
+        </table>
+        <div class="code-block"><code>// Post.php
+public function author(): BelongsTo
+{
+    return $this-&gt;belongsTo(User::class, 'user_id');
+}
+
+public function tags(): BelongsToMany
+{
+    return $this-&gt;belongsToMany(Tag::class)-&gt;withTimestamps();
+}
+
+// użycie
+$post-&gt;author;          // lazy load (osobne SQL!)
+$post-&gt;tags()-&gt;attach($tagId);
+$post-&gt;tags()-&gt;sync([1, 2, 3]);
+$post-&gt;tags()-&gt;detach(2);</code></div>
+        <div class="code-block"><code>// whereHas – filtr po relacji
+Post::query()
+    -&gt;whereHas('tags', fn ($q) =&gt; $q-&gt;where('slug', 'laravel'))
+    -&gt;get();
+
+// withCount
+User::query()-&gt;withCount('posts')-&gt;get();
+// $user-&gt;posts_count</code></div>
+
+        <h2 id="nplus1">Problem N+1</h2>
+        <p><strong>N+1</strong> = 1 zapytanie po liście + N zapytań po powiązany rekord dla każdego elementu.</p>
+        <div class="code-block"><code>// ŹLE – N+1
+$posts = Post::query()-&gt;limit(50)-&gt;get(); // 1 query
+foreach ($posts as $post) {
+    echo $post-&gt;author-&gt;name; // +1 query * 50 = 50
+}
+// Razem ~51 zapytań</code></div>
+        <div class="pattern-section"><strong>Objawy</strong>
+        <ul>
+            <li>Lista w Blade/API nagle robi dziesiątki/setki SQL.</li>
+            <li>W Debugbar / Telescope widać powtarzalne <code>select * from users where id = ?</code>.</li>
+            <li>Endpoint „działa lokalnie”, pada przy większych danych.</li>
+        </ul></div>
+
+        <h2 id="eager">Eager loading – lekarstwo</h2>
+        <div class="code-block"><code>// DOBRZE – 2 zapytania
+$posts = Post::query()
+    -&gt;with('author')
+    -&gt;limit(50)
+    -&gt;get();
+
+foreach ($posts as $post) {
+    echo $post-&gt;author-&gt;name; // bez dodatkowego SQL
+}
+
+// zagnieżdżenia
+Post::query()-&gt;with(['author.profile', 'tags'])-&gt;get();
+
+// constrained eager load
+Post::query()-&gt;with(['comments' =&gt; function ($q): void {
+    $q-&gt;where('approved', true)-&gt;latest()-&gt;limit(5);
+}])-&gt;get();
+
+// lazy eager load „dopiero gdy trzeba”
+$posts = Post::query()-&gt;get();
+$posts-&gt;load('author');</code></div>
+        <div class="hook-section"><strong>Wykrywanie N+1 w dewelopmencie</strong>
+        <div class="code-block"><code>// AppServiceProvider::boot() – tylko local/testing
+Model::preventLazyLoading(! app()-&gt;isProduction());
+
+// opcjonalnie:
+Model::preventSilentlyDiscardingAttributes(! app()-&gt;isProduction());
+Model::preventAccessingMissingAttributes(! app()-&gt;isProduction());</code></div>
+        <p>Przy włączonym <code>preventLazyLoading</code> przypadkowy dostęp do niezaładowanej relacji rzuca wyjątkiem — uczysz zespół na eager load.</p>
+        </div>
+        <div class="code-block"><code>// API: serializacja relacji
+return Post::query()
+    -&gt;with(['author:id,name', 'tags:id,name'])
+    -&gt;paginate(20);</code></div>
+
+        <h2 id="scopes">Local / global scopes</h2>
+        <div class="code-block"><code>// local scope
+public function scopeActive(Builder $query): Builder
+{
+    return $query-&gt;where('active', true);
+}
+
+public function scopeMinPrice(Builder $query, float $min): Builder
+{
+    return $query-&gt;where('price', '&gt;=', $min);
+}
+
+Product::query()-&gt;active()-&gt;minPrice(50)-&gt;get();
+
+// global scope (np. SoftDeletes już tak działa)
+protected static function booted(): void
+{
+    static::addGlobalScope('visible', function (Builder $q): void {
+        $q-&gt;where('is_hidden', false);
+    });
+}
+
+Product::withoutGlobalScope('visible')-&gt;get();</code></div>
+
+        <h2 id="mutatory">Casts, accessors, mutators (Attribute)</h2>
+        <div class="code-block"><code>use Illuminate\Database\Eloquent\Casts\Attribute;
+
+protected function price(): Attribute
+{
+    return Attribute::make(
+        get: fn (string $value) =&gt; round((float) $value, 2),
+        set: fn (float $value) =&gt; round($value, 2),
+    );
+}
+
+protected function name(): Attribute
+{
+    return Attribute::make(
+        set: fn (string $value) =&gt; trim($value),
+    );
+}</code></div>
+
+        <h2 id="soft">Soft deletes</h2>
+        <div class="code-block"><code>use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Product extends Model
+{
+    use SoftDeletes; // kolumna deleted_at w migracji: $table-&gt;softDeletes();
+}
+
+Product::query()-&gt;find(1);           // bez usuniętych
+Product::withTrashed()-&gt;find(1);
+Product::onlyTrashed()-&gt;get();
+$product-&gt;restore();
+$product-&gt;forceDelete();</code></div>
+
+        <h2 id="transakcje">Transakcje, chunk, upsert</h2>
+        <div class="code-block"><code>use Illuminate\Support\Facades\DB;
+
+DB::transaction(function (): void {
+    $order = Order::query()-&gt;create([...]);
+    $order-&gt;items()-&gt;createMany($rows);
+});
+
+// duże zbiory – pamięć
+Product::query()-&gt;orderBy('id')-&gt;chunk(200, function ($products): void {
+    foreach ($products as $product) {
+        // …
+    }
+});
+
+Product::query()-&gt;lazy()-&gt;each(function (Product $p): void {
+    // cursor-like, mniej pamięci
+});
+
+Product::query()-&gt;upsert(
+    [
+        ['sku' =&gt; 'A', 'name' =&gt; 'A', 'price' =&gt; 10],
+        ['sku' =&gt; 'B', 'name' =&gt; 'B', 'price' =&gt; 20],
+    ],
+    uniqueBy: ['sku'],
+    update: ['name', 'price']
+);</code></div>
+
+        <h2 id="checklist">Checklist wydajności Eloquent</h2>
+        <ul class="checklist">
+            <li>Listy z relacjami mają <code>with()</code> / <code>load()</code></li>
+            <li>Włączone <code>preventLazyLoading</code> lokalnie</li>
+            <li>Paginacja zamiast <code>get()</code> na UI/API</li>
+            <li>Indeksy pod <code>where</code> / FK w migracjach</li>
+            <li><code>select</code> tylko potrzebnych kolumn przy dużych wierszach</li>
+            <li><code>withCount</code> zamiast ręcznego liczenia w pętli</li>
+            <li>Brak zapytań w Blade w pętli <code>@foreach</code></li>
+        </ul>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

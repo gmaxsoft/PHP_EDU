@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architektura – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html" class="active">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Architektura aplikacji Laravel 13</h1>
+        <p>Laravel 13 trzyma „nowoczesny” szkielet (bez <code>Http/Kernel.php</code> i bez klasycznego <code>RouteServiceProvider</code>): konfiguracja routingu, middleware i wyjątków zbiera się w <code>bootstrap/app.php</code>.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#szkielet">Szkielet katalogów</a></li>
+                        <li><a href="#bootstrap">bootstrap/app.php</a></li>
+                        <li><a href="#mvc">MVC w praktyce L13</a></li>
+                        <li><a href="#warstwy">Warstwy (Service / Action)</a></li>
+                        <li><a href="#api">API vs web</a></li>
+                        <li><a href="#co-nie">Czego nie ma / nie używać „po staremu”</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="szkielet">Szkielet katalogów</h2>
+        <div class="structure">my-app/
+├── app/
+│   ├── Http/Controllers/
+│   ├── Http/Middleware/
+│   ├── Http/Requests/          # Form Request
+│   ├── Models/
+│   ├── Providers/
+│   └── Services/               # (opcjonalnie) logika aplikacji
+├── bootstrap/
+│   ├── app.php                 # routing, middleware, exceptions
+│   └── providers.php
+├── config/
+├── database/
+│   ├── factories/
+│   ├── migrations/
+│   └── seeders/
+├── public/index.php            # Front Controller
+├── routes/
+│   ├── web.php
+│   ├── api.php                 # gdy zarejestrowane w bootstrap/app.php
+│   └── console.php
+├── resources/views/            # Blade
+├── storage/
+├── tests/
+├── artisan
+└── composer.json</div>
+
+        <h2 id="bootstrap">bootstrap/app.php</h2>
+        <p>To centrum konfiguracji runtime. Typowy start:</p>
+        <div class="code-block"><code>return Application::configure(basePath: dirname(__DIR__))
+    -&gt;withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    -&gt;withMiddleware(function (Middleware $middleware): void {
+        $middleware-&gt;alias([
+            'api.key' =&gt; \App\Http\Middleware\EnsureApiKey::class,
+        ]);
+    })
+    -&gt;withExceptions(function (Exceptions $exceptions): void {
+        // render JSON / Problem Details dla api/*
+    })-&gt;create();</code></div>
+        <div class="pattern-section"><strong>Ważne w L13</strong>
+        <ul>
+            <li><code>health: '/up'</code> – wbudowany healthcheck (bez własnego kontrolera).</li>
+            <li>Middleware aliasujesz tutaj, nie w usuniętym <code>Http/Kernel</code>.</li>
+            <li>Plik <code>routes/api.php</code> ładuje się tylko, gdy podasz <code>api:</code> w <code>withRouting</code> (domyślny prefix: <code>/api</code>).</li>
+        </ul></div>
+
+        <h2 id="mvc">MVC w praktyce L13</h2>
+        <ul>
+            <li><strong>Model</strong> – Eloquent (<code>app/Models</code>)</li>
+            <li><strong>View</strong> – Blade albo JSON (API Resources / zwykłe tablice)</li>
+            <li><strong>Controller</strong> – cienki: Request → walidacja → serwis/model → Response</li>
+        </ul>
+        <p class="anti">Antywzorzec: SQL i reguły biznesowe w kontrolerze na 200 liniach.</p>
+
+        <h2 id="warstwy">Warstwy (Service / Action)</h2>
+        <p>Dla CRUD i logiki wieloużywalnej (HTTP + Artisan + Job) warto wydzielić <code>app/Services</code> albo jednometodowe Action classes. Kontener DI wstrzykuje je przez konstruktor.</p>
+        <div class="structure">Request → FormRequest → DTO → Controller → Service → Eloquent Model → DB
+                ↘ Policy / Gate (autoryzacja)
+                ↘ Event → Listener / Job (efekty uboczne)</div>
+        <p>DTO (Data Transfer Object) oddziela walidowany input od modelu Eloquent — zobacz stronę <a href="dto.html">DTO</a>.</p>
+
+        <h2 id="api">API vs web</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>web.php</th><th>api.php</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Sesja, cookie, CSRF (grupa <code>web</code>)</td>
+                    <td>Stateless, prefix <code>/api</code>, throttle, bez sesji domyślnie</td>
+                </tr>
+                <tr>
+                    <td>Blade, formularze HTML</td>
+                    <td>JSON, Sanctum/token/API key, Resources</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h2 id="co-nie">Czego nie ma / nie używać „po staremu”</h2>
+        <ul>
+            <li>Brak klasycznego <code>app/Http/Kernel.php</code> – middleware w <code>bootstrap/app.php</code>.</li>
+            <li>Brak obowiązkowego <code>RouteServiceProvider</code> – routing w <code>withRouting</code>.</li>
+            <li>Nie opisujemy tu PrestaShop, Symfony Flex ani legacy Laravel &lt; 11 struktur.</li>
+            <li>Laravel 13 wymaga PHP 8.3+ — nie zakładaj kompatybilności z 8.2.</li>
+        </ul>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Testy – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html" class="active">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Testowanie w Laravel 13</h1>
+        <p>Domyślnie PHPUnit (w L13 często PHPUnit 12). Testy Feature odpalają pełny HTTP stack; Unit — izolowaną logikę. Do jakości kodu: Laravel Pint i Larastan.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#uruchamianie">Uruchamianie</a></li>
+                        <li><a href="#feature">Feature / HTTP</a></li>
+                        <li><a href="#database">Baza w testach</a></li>
+                        <li><a href="#unit">Unit</a></li>
+                        <li><a href="#pint-stan">Pint i Larastan</a></li>
+                        <li><a href="#checklist">Checklist</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="uruchamianie">Uruchamianie</h2>
+        <div class="code-block"><code>php artisan test
+php artisan test --testsuite=Feature
+php artisan test --filter=ProductApiTest
+composer test          # jeśli masz skrypt w composer.json</code></div>
+        <p>W <code>phpunit.xml</code> typowo: <code>DB_CONNECTION=sqlite</code>, <code>DB_DATABASE=:memory:</code>, <code>CACHE_STORE=array</code>, <code>SESSION_DRIVER=array</code>.</p>
+
+        <h2 id="feature">Feature / HTTP</h2>
+        <div class="code-block"><code>use Illuminate\Foundation\Testing\RefreshDatabase;
+
+class ProductApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_creates_product_with_api_key(): void
+    {
+        $response = $this-&gt;postJson('/api/v1/products', [
+            'name' =&gt; 'Telefon',
+            'price' =&gt; 1999,
+        ], ['X-API-Key' => 'test-api-key']);
+
+        $response
+            -&gt;assertCreated()
+            -&gt;assertJsonPath('name', 'Telefon');
+
+        $this-&gt;assertDatabaseHas('products', ['name' =&gt; 'Telefon']);
+    }
+
+    public function test_unauthorized_without_key(): void
+    {
+        $this-&gt;postJson('/api/v1/products', [
+            'name' =&gt; 'X',
+            'price' =&gt; 1,
+        ])-&gt;assertUnauthorized();
+    }
+}</code></div>
+        <ul>
+            <li><code>getJson</code> / <code>postJson</code> / <code>putJson</code> / <code>deleteJson</code></li>
+            <li><code>assertOk</code>, <code>assertCreated</code>, <code>assertNoContent</code>, <code>assertNotFound</code></li>
+            <li><code>assertJsonPath</code>, <code>assertJsonStructure</code>, <code>assertJsonValidationErrors</code></li>
+        </ul>
+
+        <h2 id="database">Baza w testach</h2>
+        <ul>
+            <li><code>RefreshDatabase</code> – migracje + rollback/transakcje między testami (najczęstszy wybór).</li>
+            <li><code>DatabaseMigrations</code> – migrate up/down per test (wolniejsze).</li>
+            <li><code>DatabaseTruncation</code> – truncate tabel (gdy transakcje nie wystarczą).</li>
+        </ul>
+        <p>Dane buduj fabrykami: <code>Product::factory()-&gt;count(3)-&gt;create()</code> — patrz <a href="factories.html">Factories i seedery</a>.</p>
+
+        <h2 id="unit">Unit</h2>
+        <div class="code-block"><code>class ProductServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_list_sorts_by_price_desc(): void
+    {
+        Product::factory()-&gt;create(['name' =&gt; 'A', 'price' =&gt; 10]);
+        Product::factory()-&gt;create(['name' =&gt; 'B', 'price' =&gt; 30]);
+
+        $result = (new ProductService)-&gt;list(1, 20, null, '-price');
+
+        $this-&gt;assertSame('B', $result['data'][0]['name']);
+    }
+}</code></div>
+        <p>Czyste unit bez bazy: mockuj zależności (Mockery) i testuj tylko reguły w serwisie.</p>
+
+        <h2 id="pint-stan">Pint i Larastan</h2>
+        <div class="code-block"><code>composer require --dev larastan/larastan
+# phpstan.neon → includes larastan extension, level 6+, paths: app
+
+./vendor/bin/pint
+./vendor/bin/pint --test
+./vendor/bin/phpstan analyse --memory-limit=512M</code></div>
+        <p>Pint = formatowanie w stylu Laravel (nie PHPCS). Larastan = PHPStan + rozszerzenia Eloquent (relacje, buildery).</p>
+
+        <h2 id="checklist">Checklist</h2>
+        <ul class="checklist">
+            <li>Happy path CRUD pokryty Feature testami</li>
+            <li>401/403/404/422 sprawdzone na API</li>
+            <li>Fabryki zamiast ręcznego SQL w testach</li>
+            <li><code>RefreshDatabase</code> + sqlite memory</li>
+            <li><code>pint --test</code> i <code>phpstan</code> w CI / <code>composer qa</code></li>
+            <li>Brak polegania na danych z lokalnego MySQL</li>
+        </ul>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

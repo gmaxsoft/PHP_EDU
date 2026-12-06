@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laravel 13 – przewodnik edukacyjny</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html" class="active">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <section class="hero">
+            <h1>Laravel 13</h1>
+            <p>Przewodnik po strukturze aplikacji, Artisanie, migracjach, routingu, Eloquentcie, fabrykach i testach — wyłącznie pod kątem Laravel 13 (PHP 8.3+).</p>
+        </section>
+
+        <div class="card-grid">
+            <a href="architektura.html" class="card">
+                <h3>Architektura</h3>
+                <p>Szkielet katalogów L13, <code>bootstrap/app.php</code>, warstwy HTTP → Service → Eloquent.</p>
+            </a>
+            <a href="artisan.html" class="card">
+                <h3>Artisan</h3>
+                <p>Komendy CLI: make, migrate, tinker, queue, własne komendy i discovery.</p>
+            </a>
+            <a href="migracje.html" class="card">
+                <h3>Migracje</h3>
+                <p>Tworzenie schematu, batch, rollback, refresh, isolate, --force w produkcji.</p>
+            </a>
+            <a href="routing.html" class="card">
+                <h3>Routing</h3>
+                <p>web / api, parametry, grupy, middleware, binding modeli, health <code>/up</code>.</p>
+            </a>
+            <a href="eloquent.html" class="card">
+                <h3>Eloquent</h3>
+                <p>CRUD, relacje, zapytania, N+1, eager loading, scopes, soft deletes.</p>
+            </a>
+            <a href="factories.html" class="card">
+                <h3>Factories i seedery</h3>
+                <p>Losowe dane Fakerem, stany fabryk, seeder, użycie w testach.</p>
+            </a>
+            <a href="dto.html" class="card">
+                <h3>DTO</h3>
+                <p>Data Transfer Object: Form Request → readonly DTO → Service (bez array/Request).</p>
+            </a>
+            <a href="wzorce.html" class="card">
+                <h3>Wzorce</h3>
+                <p>DI/kontener, Form Request, Policy, Event/Listener, Jobs, Facade.</p>
+            </a>
+            <a href="testy.html" class="card">
+                <h3>Testy</h3>
+                <p>PHPUnit Feature/Unit, RefreshDatabase, HTTP JSON, Pint i Larastan.</p>
+            </a>
+        </div>
+
+        <h2>Wymagania Laravel 13</h2>
+        <ul>
+            <li>PHP <strong>8.3+</strong> (oficjalnie także 8.4 / 8.5)</li>
+            <li>Composer 2</li>
+            <li>Rozszerzenia PHP typowe dla frameworka (pdo, mbstring, openssl, tokenizer, xml, ctype, …)</li>
+        </ul>
+        <div class="code-block"><code>composer create-project laravel/laravel:^13.0 my-app
+cd my-app
+php artisan serve</code></div>
+        <p>Obok tego kursu masz działający przykład API: katalog <code>api_example_laravel</code> (Products CRUD + Swagger + Pint).</p>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

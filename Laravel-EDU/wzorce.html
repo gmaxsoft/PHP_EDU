@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wzorce – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html" class="active">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Wzorce w Laravel 13</h1>
+        <p>Najczęściej używane wzorce i konwencje frameworka — bez PrestaShop i bez legacy Symfony. Skupiamy się na tym, co spotkasz w typowej aplikacji L13.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#di">DI i kontener</a></li>
+                        <li><a href="#facade">Facade</a></li>
+                        <li><a href="#form-request">Form Request</a></li>
+                        <li><a href="#dto">DTO</a></li>
+                        <li><a href="#policy">Policy / Gate</a></li>
+                        <li><a href="#observer">Observer / Event</a></li>
+                        <li><a href="#job">Job / Queue</a></li>
+                        <li><a href="#repository">Repository?</a></li>
+                        <li><a href="#service">Service / Action</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="di">Dependency Injection i kontener</h2>
+        <p>Laravel rozwiązuje zależności konstruktorów automatycznie (autowiring). Type-hint interfejsu wymaga bindowania w <code>AppServiceProvider</code>.</p>
+        <div class="code-block"><code>public function __construct(
+    private ProductService $products,
+) {}
+
+// AppServiceProvider::register()
+$this-&gt;app-&gt;bind(ProductRepositoryInterface::class, EloquentProductRepository::class);</code></div>
+        <div class="pattern-section"><strong>Zalety</strong>
+        <ul>
+            <li>Łatwe testy (podmieniasz binding / mockujesz w kontenerze).</li>
+            <li>Kontroler nie robi <code>new</code> na serwisach.</li>
+        </ul></div>
+
+        <h2 id="facade">Facade</h2>
+        <p>Statyczny „skrót” do serwisu z kontenera: <code>Route</code>, <code>DB</code>, <code>Cache</code>, <code>Log</code>, <code>Storage</code>.</p>
+        <div class="code-block"><code>use Illuminate\Support\Facades\Cache;
+
+$value = Cache::remember('products.count', 60, fn () =&gt; Product::count());</code></div>
+        <p class="anti">Facade nie zastępuje dobrego API domenowego — w logice biznesowej często czytelniejszy jest wstrzyknięty serwis.</p>
+
+        <h2 id="form-request">Form Request</h2>
+        <p>Walidacja + autoryzacja wejścia poza kontrolerem.</p>
+        <div class="code-block"><code>class ProductWriteRequest extends FormRequest
+{
+    public function authorize(): bool { return true; }
+
+    public function rules(): array
+    {
+        return [
+            'name' =&gt; ['required', 'string', 'max:255'],
+            'price' =&gt; ['required', 'numeric', 'min:0'],
+            'description' =&gt; ['nullable', 'string'],
+        ];
+    }
+}
+
+public function store(ProductWriteRequest $request): JsonResponse
+{
+    $data = $request-&gt;validated();
+    // …
+}</code></div>
+        <p>Walidacja to dopiero pół drogi — typowany kontrakt do serwisu buduj jako <a href="dto.html">DTO</a> (np. metoda <code>toDto()</code> na Form Request).</p>
+
+        <h2 id="dto">DTO</h2>
+        <p><strong>Data Transfer Object</strong> — niemutowalny (często <code>readonly</code>) nośnik danych między HTTP a serwisem. Szczegóły i pełne przykłady: strona <a href="dto.html">DTO</a>.</p>
+        <div class="code-block"><code>final readonly class ProductWriteDto
+{
+    public function __construct(
+        public string $name,
+        public ?string $description,
+        public float $price,
+    ) {}
+}
+
+// w serwisie:
+public function create(ProductWriteDto $dto): Product { /* … */ }</code></div>
+
+        <h2 id="policy">Policy / Gate</h2>
+        <div class="code-block"><code>// ProductPolicy
+public function update(User $user, Product $product): bool
+{
+    return $user-&gt;id === $product-&gt;user_id || $user-&gt;is_admin;
+}
+
+// kontroler
+$this-&gt;authorize('update', $product);
+// lub w Form Request authorize()
+Gate::allows('update', $product);</code></div>
+
+        <h2 id="observer">Observer / Event &amp; Listener</h2>
+        <div class="code-block"><code>// Observer
+public function created(Product $product): void
+{
+    Log::info('Product created', ['id' =&gt; $product-&gt;id]);
+}
+
+Product::observe(ProductObserver::class);
+
+// Event + Listener / Job
+event(new ProductCreated($product));</code></div>
+        <div class="pattern-section"><strong>Kiedy</strong>
+        <ul>
+            <li>Efekty uboczne (mail, cache bust, indeks wyszukiwania) poza transakcją HTTP.</li>
+            <li>Nie pakuj krytycznej reguły biznesowej wyłącznie w Observer — trudniej to znaleźć.</li>
+        </ul></div>
+
+        <h2 id="job">Job / Queue</h2>
+        <div class="code-block"><code>dispatch(new GenerateProductReport($userId));
+GenerateProductReport::dispatch($userId)-&gt;onQueue('reports');
+
+// worker
+php artisan queue:work</code></div>
+        <p>Wzorzec Command/Handler w Laravelu najczęściej realizujesz Jobem albo Action class, nie Symfony Messengerem.</p>
+
+        <h2 id="repository">Repository?</h2>
+        <p>Eloquent sam w sobie jest warstwą dostępu do danych. Osobne Repository ma sens, gdy:</p>
+        <ul>
+            <li>chcesz odciąć domenę od Eloquent (hexagon),</li>
+            <li>albo skomplikowane zapytania chcesz schować za czytelnym API.</li>
+        </ul>
+        <p>Dla prostego CRUD w L13 często wystarczy Model + Query Scopes + Service.</p>
+
+        <h2 id="service">Service / Action</h2>
+        <div class="code-block"><code>final class ProductService
+{
+    public function replace(Product $product, array $data): Product
+    {
+        $product-&gt;fill($data);
+        $product-&gt;save();
+        return $product-&gt;fresh();
+    }
+}
+
+// albo jednometodowe Action:
+final class CreateProduct
+{
+    public function handle(array $data): Product
+    {
+        return Product::query()-&gt;create($data);
+    }
+}</code></div>
+        <p>Kontroler zostaje cienki; tę samą klasę wołasz z Artisana i z Jobów.</p>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

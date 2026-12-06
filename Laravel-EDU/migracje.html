@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Migracje – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html" class="active">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Migracje i ich zachowanie (Laravel 13)</h1>
+        <p>Migracje to wersjonowanie schematu bazy. Pliki w <code>database/migrations</code> mają timestamp w nazwie — kolejność uruchamiania wynika z nazwy pliku, nie z kolejności w IDE.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#tworzenie">Tworzenie</a></li>
+                        <li><a href="#up-down">up / down</a></li>
+                        <li><a href="#uruchamianie">Uruchamianie</a></li>
+                        <li><a href="#batch">Batch i rollback</a></li>
+                        <li><a href="#fresh-refresh">fresh vs refresh vs reset</a></li>
+                        <li><a href="#produkcja">Produkcja i bezpieczeństwo</a></li>
+                        <li><a href="#praktyka">Dobre praktyki</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="tworzenie">Tworzenie</h2>
+        <div class="code-block"><code>php artisan make:migration create_products_table
+php artisan make:migration add_sku_to_products_table --table=products</code></div>
+        <p>Laravel zgaduje intencję z nazwy (<code>create_*</code>, <code>add_*_to_*</code>) i wstępnie wypełnia stub.</p>
+
+        <h2 id="up-down">up / down</h2>
+        <div class="code-block"><code>return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('products', function (Blueprint $table): void {
+            $table-&gt;id();
+            $table-&gt;string('name');
+            $table-&gt;text('description')-&gt;nullable();
+            $table-&gt;decimal('price', 10, 2);
+            $table-&gt;timestamps();
+            $table-&gt;index('name');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('products');
+    }
+};</code></div>
+        <div class="pattern-section"><strong>Zachowanie</strong>
+        <ul>
+            <li><code>up()</code> – stosowane przy <code>migrate</code>.</li>
+            <li><code>down()</code> – przy rollbacku; musi odwracać <code>up</code> (o ile to możliwe).</li>
+            <li>Anonimowa klasa migracji (anonymous migration) to standard w nowym Laravelu.</li>
+        </ul></div>
+
+        <h2 id="uruchamianie">Uruchamianie</h2>
+        <div class="code-block"><code>php artisan migrate
+php artisan migrate:status
+php artisan migrate --pretend      # tylko SQL, bez zapisu
+php artisan migrate --step         # każdy plik = osobny batch
+php artisan migrate --isolated     # lock cache (deploy multi-server)</code></div>
+        <p>Wykonane migracje Laravel zapisuje w tabeli <code>migrations</code> (nazwa pliku + numer batch).</p>
+
+        <h2 id="batch">Batch i rollback</h2>
+        <ul>
+            <li>Jedno wywołanie <code>migrate</code> (bez <code>--step</code>) zwykle tworzy <strong>jeden batch</strong> dla wszystkich nowych plików.</li>
+            <li><code>migrate:rollback</code> cofa <strong>ostatni batch</strong> (wszystkie pliki z tego batcha).</li>
+            <li><code>migrate:rollback --step=1</code> cofa jeden batch wstecz (przy <code>--step</code> podczas migrate łatwiej cofać pojedynczo).</li>
+            <li><code>migrate:rollback --batch=3</code> – konkretny batch (gdy potrzebujesz precyzji).</li>
+        </ul>
+        <div class="code-block"><code>php artisan migrate:rollback
+php artisan migrate:rollback --step=1
+php artisan migrate:reset          # wszystkie down(), tabela migrations pusta
+</code></div>
+
+        <h2 id="fresh-refresh">fresh vs refresh vs reset</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Komenda</th><th>Co robi</th><th>Kiedy</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>migrate:fresh</code></td>
+                    <td>DROP wszystkich tabel, potem <code>migrate</code> od zera</td>
+                    <td>Lokalnie / staging; niszczy dane</td>
+                </tr>
+                <tr>
+                    <td><code>migrate:fresh --seed</code></td>
+                    <td>Jak wyżej + seedery</td>
+                    <td>Szybki reset środowiska deweloperskiego</td>
+                </tr>
+                <tr>
+                    <td><code>migrate:refresh</code></td>
+                    <td><code>rollback</code> wszystkiego + ponowny <code>migrate</code></td>
+                    <td>Gdy chcesz przejść przez <code>down()</code></td>
+                </tr>
+                <tr>
+                    <td><code>migrate:reset</code></td>
+                    <td>Tylko rollback wszystkich</td>
+                    <td>Rzadko; zostawia pusty schemat</td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="anti">Nigdy <code>migrate:fresh</code> na produkcji z prawdziwymi danymi.</p>
+
+        <h2 id="produkcja">Produkcja i bezpieczeństwo</h2>
+        <ul>
+            <li>Destrukcyjne komendy pytają o potwierdzenie w <code>APP_ENV=production</code>.</li>
+            <li><code>php artisan migrate --force</code> – bez promptu (CI/CD).</li>
+            <li><code>--isolated</code> – zapobiega równoległemu migrate na wielu nodach (wymaga współdzielonego cache).</li>
+            <li>Zmiany nieodwracalne (drop column z danymi) planuj z backupem i migracją dwuetapową.</li>
+        </ul>
+
+        <h2 id="praktyka">Dobre praktyki</h2>
+        <ul>
+            <li>Jedna logiczna zmiana = jedna migracja; nie edytuj migracji już wdrożonych na shared/prod — dodaj nową.</li>
+            <li>Indeksy i FK dodawaj świadomie (kolejność tabel przy FK).</li>
+            <li>W testach: <code>RefreshDatabase</code> odpala migracje na SQLite <code>:memory:</code> / testowej bazie.</li>
+            <li>Schema dump (<code>schema:dump</code>) przyspiesza start testów przy bardzo długiej historii migracji.</li>
+        </ul>
+        <div class="hook-section"><strong>Przykład zmiany kolumny</strong>
+        <div class="code-block"><code>public function up(): void
+{
+    Schema::table('products', function (Blueprint $table): void {
+        $table-&gt;string('sku', 64)-&gt;nullable()-&gt;after('name');
+        $table-&gt;unique('sku');
+    });
+}
+
+public function down(): void
+{
+    Schema::table('products', function (Blueprint $table): void {
+        $table-&gt;dropUnique(['sku']);
+        $table-&gt;dropColumn('sku');
+    });
+}</code></div></div>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artisan – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html" class="active">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Komendy Artisan (Laravel 13)</h1>
+        <p>Artisan to CLI frameworka (<code>php artisan</code>). Komendy z <code>app/Console/Commands</code> są rejestrowane automatycznie; dodatkowe katalogi podajesz w <code>bootstrap/app.php</code> przez <code>withCommands([...])</code>.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#podstawy">Podstawy</a></li>
+                        <li><a href="#make">make:* – generatory</a></li>
+                        <li><a href="#db">Baza i migracje</a></li>
+                        <li><a href="#dev">Dev / diagnostyka</a></li>
+                        <li><a href="#queue-cache">Kolejka, cache, config</a></li>
+                        <li><a href="#wlasne">Własne komendy</a></li>
+                        <li><a href="#schedule">Harmonogram</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="podstawy">Podstawy</h2>
+        <div class="code-block"><code>php artisan list
+php artisan help migrate
+php artisan about                 # wersje, env, cache drivers</code></div>
+
+        <h2 id="make">make:* – generatory</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Komenda</th><th>Co tworzy</th></tr>
+            </thead>
+            <tbody>
+                <tr><td><code>make:model Product -mfs</code></td><td>Model + migracja + factory + seeder</td></tr>
+                <tr><td><code>make:controller Api/V1/ProductController --api</code></td><td>Kontroler API (bez create/edit)</td></tr>
+                <tr><td><code>make:request ProductWriteRequest</code></td><td>Form Request</td></tr>
+                <tr><td><code>make:middleware EnsureApiKey</code></td><td>Middleware</td></tr>
+                <tr><td><code>make:migration create_products_table</code></td><td>Plik migracji</td></tr>
+                <tr><td><code>make:factory ProductFactory</code></td><td>Fabryka</td></tr>
+                <tr><td><code>make:seeder ProductSeeder</code></td><td>Seeder</td></tr>
+                <tr><td><code>make:job ProcessOrder</code></td><td>Job kolejki</td></tr>
+                <tr><td><code>make:event / make:listener</code></td><td>Event i listener</td></tr>
+                <tr><td><code>make:policy ProductPolicy --model=Product</code></td><td>Policy</td></tr>
+                <tr><td><code>make:command SyncStock</code></td><td>Własna komenda Artisan</td></tr>
+                <tr><td><code>make:test ProductApiTest --phpunit</code></td><td>Test Feature (domyślnie)</td></tr>
+            </tbody>
+        </table>
+        <p>Flagi modelu bywają łączone: <code>-m</code> migracja, <code>-f</code> factory, <code>-s</code> seeder, <code>-c</code> kontroler, <code>--all</code> pełny zestaw.</p>
+
+        <h2 id="db">Baza i migracje</h2>
+        <div class="code-block"><code>php artisan migrate
+php artisan migrate:status
+php artisan migrate:rollback
+php artisan migrate:fresh --seed
+php artisan db:seed
+php artisan db:seed --class=ProductSeeder
+php artisan tinker</code></div>
+        <p>Szczegóły zachowania migracji → strona <a href="migracje.html">Migracje</a>.</p>
+
+        <h2 id="dev">Dev / diagnostyka</h2>
+        <div class="code-block"><code>php artisan serve --port=8081
+php artisan route:list
+php artisan route:list --path=api
+php artisan env
+php artisan key:generate
+php artisan storage:link</code></div>
+
+        <h2 id="queue-cache">Kolejka, cache, config</h2>
+        <div class="code-block"><code>php artisan config:cache
+php artisan config:clear
+php artisan route:cache
+php artisan view:cache
+php artisan optimize          # typowy zestaw produkcyjny
+php artisan optimize:clear
+
+php artisan queue:work
+php artisan queue:listen --tries=1
+php artisan queue:failed
+php artisan queue:retry all</code></div>
+        <div class="pattern-section"><strong>Produkcja</strong>
+        <ul>
+            <li>Po deployu: <code>config:cache</code>, <code>route:cache</code>, <code>view:cache</code> (lub <code>optimize</code>).</li>
+            <li>Po zmianie <code>.env</code> zawsze <code>config:clear</code> / ponowny cache — inaczej zostaną stare wartości.</li>
+        </ul></div>
+
+        <h2 id="wlasne">Własne komendy</h2>
+        <div class="code-block"><code>php artisan make:command Products/RecalculatePrices --command=products:recalculate
+
+// handle():
+public function handle(ProductService $products): int
+{
+    $this-&gt;info('Przeliczanie…');
+    $products-&gt;recalculateAll();
+    $this-&gt;info('Gotowe.');
+    return self::SUCCESS;
+}</code></div>
+        <p>Argumenty i opcje: <code>{id}</code>, <code>{--force}</code>, <code>{--queue=}</code>. Promptów interaktywnych używaj przez <code>$this-&gt;ask()</code> / <code>$this-&gt;confirm()</code> (Laravel Prompts).</p>
+        <p>Dodatkowe katalogi komend w L13:</p>
+        <div class="code-block"><code>// bootstrap/app.php
+-&gt;withCommands([
+    __DIR__.'/../app/Domain/Orders/Commands',
+])</code></div>
+
+        <h2 id="schedule">Harmonogram</h2>
+        <p>W L11+ schedule często definiuje się w <code>routes/console.php</code>:</p>
+        <div class="code-block"><code>use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('products:recalculate')-&gt;hourly();
+Schedule::job(new ProcessOrder(1))-&gt;everyFiveMinutes();</code></div>
+        <p>Na serwerze cron co minutę: <code>* * * * * php /path/artisan schedule:run</code>.</p>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

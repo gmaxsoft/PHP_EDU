@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Factories i seedery – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html" class="active">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Factories i seedery – losowe dane (Laravel 13)</h1>
+        <p>Fabryki (z Fakerem) generują realistyczne rekordy do testów i lokalnego developmentu. Seedery wstawiają stałe albo fabrykowane dane komendą Artisan.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#pojecia">Pojęcia</a></li>
+                        <li><a href="#factory">Factory</a></li>
+                        <li><a href="#stany">Stany i sekwencje</a></li>
+                        <li><a href="#relacje">Relacje w fabrykach</a></li>
+                        <li><a href="#seeder">Seedery</a></li>
+                        <li><a href="#testy">Użycie w testach</a></li>
+                        <li><a href="#praktyka">Praktyka</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="pojecia">Pojęcia</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Element</th><th>Rola</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Factory</td><td>Definicja „jak wygląda losowy model”</td></tr>
+                <tr><td>Faker</td><td>Generator imion, maili, cen, tekstów (<code>fake()</code>)</td></tr>
+                <tr><td>Seeder</td><td>Scenariusz wypełnienia bazy (stałe + fabryki)</td></tr>
+                <tr><td><code>HasFactory</code></td><td>Trait na modelu → <code>Product::factory()</code></td></tr>
+            </tbody>
+        </table>
+        <div class="code-block"><code>php artisan make:model Product -mfs
+# Model + migration + factory + seeder</code></div>
+
+        <h2 id="factory">Factory</h2>
+        <div class="code-block"><code>// database/factories/ProductFactory.php
+namespace Database\Factories;
+
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/** @extends Factory&lt;Product&gt; */
+class ProductFactory extends Factory
+{
+    protected $model = Product::class;
+
+    public function definition(): array
+    {
+        return [
+            'name' =&gt; fake()-&gt;unique()-&gt;words(3, true),
+            'description' =&gt; fake()-&gt;optional(0.7)-&gt;sentence(),
+            'price' =&gt; fake()-&gt;randomFloat(2, 5, 5000),
+            'active' =&gt; fake()-&gt;boolean(90),
+        ];
+    }
+}</code></div>
+        <div class="code-block"><code>// tinker / seeder / test
+Product::factory()-&gt;create();              // 1 rekord w DB
+Product::factory()-&gt;count(50)-&gt;create();   // 50 rekordów
+Product::factory()-&gt;make();                // instancja BEZ zapisu
+Product::factory()-&gt;create([
+    'name' =&gt; 'Telefon demo',
+    'price' =&gt; 1999,
+]);</code></div>
+        <p>Popularne helpery Faker: <code>name()</code>, <code>safeEmail()</code>, <code>unique()</code>, <code>numerify()</code>, <code>paragraph()</code>, <code>randomElement([...])</code>, <code>dateTimeBetween()</code>.</p>
+
+        <h2 id="stany">Stany i sekwencje</h2>
+        <div class="code-block"><code>public function inactive(): static
+{
+    return $this-&gt;state(fn () =&gt; ['active' =&gt; false]);
+}
+
+public function expensive(): static
+{
+    return $this-&gt;state(fn () =&gt; [
+        'price' =&gt; fake()-&gt;randomFloat(2, 2000, 9000),
+    ]);
+}
+
+// użycie
+Product::factory()-&gt;inactive()-&gt;count(5)-&gt;create();
+Product::factory()-&gt;expensive()-&gt;create();
+
+// sekwencja wartości
+Product::factory()
+    -&gt;count(3)
+    -&gt;sequence(
+        ['name' =&gt; 'Alpha'],
+        ['name' =&gt; 'Beta'],
+        ['name' =&gt; 'Gamma'],
+    )
+    -&gt;create();</code></div>
+
+        <h2 id="relacje">Relacje w fabrykach</h2>
+        <div class="code-block"><code>// PostFactory
+public function definition(): array
+{
+    return [
+        'user_id' =&gt; User::factory(),
+        'title' =&gt; fake()-&gt;sentence(6),
+        'body' =&gt; fake()-&gt;paragraphs(3, true),
+    ];
+}
+
+// recraft relacji przy create
+Post::factory()
+    -&gt;for(User::factory()-&gt;state(['name' =&gt; 'Ada']))
+    -&gt;has(Comment::factory()-&gt;count(3))
+    -&gt;create();
+
+// istniejący user
+Post::factory()-&gt;for($user)-&gt;count(10)-&gt;create();
+
+// N:N
+Post::factory()
+    -&gt;has(Tag::factory()-&gt;count(2))
+    -&gt;create();</code></div>
+
+        <h2 id="seeder">Seedery</h2>
+        <div class="code-block"><code>// database/seeders/ProductSeeder.php
+class ProductSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // stałe dane demo
+        Product::query()-&gt;insert([
+            [
+                'name' =&gt; 'Telefon',
+                'description' =&gt; 'Smartfon demo',
+                'price' =&gt; 1999,
+                'created_at' =&gt; now(),
+                'updated_at' =&gt; now(),
+            ],
+        ]);
+
+        // + losowe
+        Product::factory()-&gt;count(30)-&gt;create();
+        Product::factory()-&gt;inactive()-&gt;count(5)-&gt;create();
+    }
+}
+
+// DatabaseSeeder.php
+public function run(): void
+{
+    $this-&gt;call([
+        ProductSeeder::class,
+        // UserSeeder::class,
+    ]);
+}</code></div>
+        <div class="code-block"><code>php artisan db:seed
+php artisan db:seed --class=ProductSeeder
+php artisan migrate:fresh --seed     # DROP + migrate + seed (DEV!)</code></div>
+        <p class="anti">Nie odpalaj <code>migrate:fresh --seed</code> na produkcji.</p>
+
+        <h2 id="testy">Użycie w testach</h2>
+        <div class="code-block"><code>use Illuminate\Foundation\Testing\RefreshDatabase;
+
+class ProductApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_lists_products(): void
+    {
+        Product::factory()-&gt;count(3)-&gt;create();
+
+        $this-&gt;getJson('/api/v1/products')
+            -&gt;assertOk()
+            -&gt;assertJsonPath('meta.total', 3);
+    }
+
+    public function test_filters_by_name(): void
+    {
+        Product::factory()-&gt;create(['name' =&gt; 'Alpha Phone']);
+        Product::factory()-&gt;count(5)-&gt;create();
+
+        $this-&gt;getJson('/api/v1/products?q=Phone')
+            -&gt;assertJsonPath('meta.total', 1);
+    }
+}</code></div>
+        <p><code>RefreshDatabase</code> migruje schemat na czysto (SQLite memory w <code>phpunit.xml</code>) — fabryki nie zanieczyszczają MySQL deweloperskiego.</p>
+
+        <h2 id="praktyka">Praktyka</h2>
+        <ul>
+            <li>Seed demo (przewidywalne nazwy) + factory bulk (objętość) = wygodne UI/Swagger.</li>
+            <li>Trzymaj fabryki zgodne z walidacją Form Request (min/max, unique).</li>
+            <li><code>fake()->unique()</code> resetuj w testach przy dużej liczbie przebiegów, jeśli wpadniesz w wyczerpanie puli.</li>
+            <li>Locale Faker: <code>APP_FAKER_LOCALE=pl_PL</code> w <code>.env</code> / <code>phpunit.xml</code>.</li>
+            <li>Do screenshotów / prezentacji: mały seeder „ładnych” danych zamiast czystego chaosu Fakerem.</li>
+        </ul>
+        <div class="structure">php artisan migrate:fresh --seed
+        → migracje
+        → DatabaseSeeder
+            → ProductSeeder
+                → insert stałych
+                → Product::factory()-&gt;count(N)-&gt;create()</div>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

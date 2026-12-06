@@ -1,0 +1,353 @@
+* { box-sizing: border-box; }
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+    padding-top: 5.5rem;
+    background: #1a1a2e;
+    color: #eaeaea;
+    line-height: 1.6;
+}
+
+.nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    padding: 1rem 2rem;
+    margin: 0;
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+    border-bottom: 1px solid #333;
+    background: #1a1a2e;
+}
+
+.nav a {
+    color: #4ecdc4;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.nav a:hover {
+    color: #ffe66d;
+}
+
+.nav a.active {
+    color: #e94560;
+}
+
+h1 {
+    color: #0f3460;
+    text-align: center;
+    margin-bottom: 2rem;
+    font-size: 1.8rem;
+}
+
+h2 {
+    color: #e94560;
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+    font-size: 1.2rem;
+    border-bottom: 1px solid #333;
+    padding-bottom: 0.25rem;
+}
+
+h3 {
+    color: #4ecdc4;
+    margin-top: 1.5rem;
+    font-size: 1.05rem;
+}
+
+.structure {
+    background: #16213e;
+    border-radius: 8px;
+    padding: 1rem 1.5rem;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.9rem;
+    white-space: pre;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+    border-left: 4px solid #e94560;
+}
+
+.code-block {
+    background: #16213e;
+    border-radius: 8px;
+    padding: 1rem 1.5rem;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+    margin: 0.75rem 0;
+    border-left: 4px solid #4ecdc4;
+}
+
+.code-block code {
+    white-space: pre;
+    display: block;
+}
+
+p { color: #b8b8b8; margin-bottom: 0.5rem; font-size: 0.95rem; }
+
+.content p:last-of-type { margin-bottom: 1rem; }
+
+.hero {
+    text-align: center;
+    padding: 3rem 0;
+}
+
+.hero h1 { margin-bottom: 0.5rem; }
+
+.hero p {
+    font-size: 1.1rem;
+    max-width: 600px;
+    margin: 0 auto 2rem;
+}
+
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+    margin-top: 2rem;
+}
+
+.card {
+    background: #16213e;
+    border-radius: 8px;
+    padding: 1.5rem;
+    border: 1px solid #333;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.2s;
+}
+
+.card:hover {
+    border-color: #e94560;
+}
+
+.card h3 { margin-top: 0; }
+
+.card p { margin-bottom: 0; font-size: 0.9rem; }
+
+ul { color: #b8b8b8; margin: 0.5rem 0 1rem; padding-left: 1.5rem; }
+
+.anti {
+    color: #e94560;
+    font-size: 0.9rem;
+    margin: 0.5rem 0 1rem;
+}
+
+.anti code { background: #16213e; padding: 0.1rem 0.3rem; border-radius: 4px; }
+
+/* Spis treści (TOC) – układ z bocznym paskiem */
+.content-with-sidebar {
+    display: flex;
+    gap: 2rem;
+    align-items: stretch;
+    margin-top: 1rem;
+}
+
+.toc-sidebar {
+    flex-shrink: 0;
+    width: 220px;
+}
+
+.toc {
+    position: sticky;
+    top: 1rem;
+    background: #16213e;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    border-left: 4px solid #4ecdc4;
+}
+
+.toc h3 {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    font-size: 1rem;
+}
+
+.toc ul {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+}
+
+.toc li {
+    margin: 0.35rem 0;
+}
+
+.toc a {
+    color: #4ecdc4;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.toc a:hover {
+    color: #ffe66d;
+    text-decoration: underline;
+}
+
+.content-body {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Strony bez TOC (np. index) – zachowanie max-width dla treści */
+.content:not(:has(.content-with-sidebar)) {
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Responsywność – na małych ekranach TOC nad treścią */
+@media (max-width: 768px) {
+    .content-with-sidebar {
+        flex-direction: column;
+    }
+    .toc-sidebar {
+        width: 100%;
+    }
+    .toc {
+        position: static;
+    }
+}
+
+/* Sekcje w opisach hooków */
+.hook-section {
+    background: rgba(78, 205, 196, 0.08);
+    border-left: 3px solid #4ecdc4;
+    padding: 0.75rem 1rem;
+    margin: 0.75rem 0;
+    border-radius: 4px;
+}
+
+.hook-section strong {
+    color: #4ecdc4;
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+.hook-section ul {
+    margin: 0.25rem 0 0 1rem;
+    padding-left: 1rem;
+}
+
+/* Sekcje w opisach wzorców */
+.pattern-section {
+    background: rgba(233, 69, 96, 0.08);
+    border-left: 3px solid #e94560;
+    padding: 0.75rem 1rem;
+    margin: 0.75rem 0;
+    border-radius: 4px;
+}
+
+.pattern-section strong {
+    color: #e94560;
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+.pattern-section ul {
+    margin: 0.25rem 0 0 1rem;
+    padding-left: 1rem;
+}
+
+.pattern-section .scale-badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.scale-high { background: rgba(78, 205, 196, 0.3); color: #4ecdc4; }
+.scale-medium { background: rgba(255, 230, 109, 0.3); color: #ffe66d; }
+.scale-low { background: rgba(233, 69, 96, 0.3); color: #e94560; }
+
+/* Tabele (np. PrestaShop – PSR wg wersji) */
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    margin: 1rem 0 1.25rem;
+    background: #16213e;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #333;
+}
+
+.data-table th,
+.data-table td {
+    border: 1px solid #333;
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+    color: #b8b8b8;
+}
+
+.data-table th {
+    background: #0f3460;
+    color: #4ecdc4;
+    font-weight: 600;
+}
+
+.data-table code {
+    background: #1a1a2e;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.85em;
+}
+
+/* Przycisk Do góry */
+.to-top-btn {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    padding: 0.6rem 1rem;
+    background: #e94560;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(233, 69, 96, 0.4);
+    transition: background 0.2s, transform 0.2s;
+    z-index: 1000;
+}
+
+.to-top-btn:hover {
+    background: #ff6b6b;
+    transform: translateY(-2px);
+}
+
+.to-top-btn:active {
+    transform: translateY(0);
+}
+
+/* Checklista Code Review */
+.checklist {
+    list-style: none;
+    padding-left: 0;
+}
+.checklist li {
+    padding: 0.4rem 0 0.4rem 1.75rem;
+    position: relative;
+}
+.checklist li::before {
+    content: '☐';
+    position: absolute;
+    left: 0;
+    color: #4ecdc4;
+}

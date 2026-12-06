@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DTO – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html" class="active">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>DTO (Data Transfer Object) w Laravel 13</h1>
+        <p><strong>DTO</strong> przenosi typowane dane między warstwami. W Laravelu często łączy się z <strong>Form Request</strong> (walidacja) i serwisem / Action — zamiast pchać `array` lub cały `Request` w głąb aplikacji.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#pojecie">Po co DTO</a></li>
+                        <li><a href="#rozroznienia">DTO vs Model vs Form Request</a></li>
+                        <li><a href="#readonly">Readonly DTO</a></li>
+                        <li><a href="#form-request">Z Form Request</a></li>
+                        <li><a href="#serwis">Serwis / Action</a></li>
+                        <li><a href="#output">DTO wyjściowe</a></li>
+                        <li><a href="#spatie">Opcjonalnie: spatie/laravel-data</a></li>
+                        <li><a href="#anty">Antywzorce</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="pojecie">Po co DTO</h2>
+        <ul>
+            <li>jasny kontrakt pól (`name`, `price`) zamiast `array $data`,</li>
+            <li>PHPStan / IDE widzą typy,</li>
+            <li>ten sam obiekt wejściowy z HTTP, Artisana i Jobów,</li>
+            <li>oddzielenie „danych do zapisu” od Eloquent Model.</li>
+        </ul>
+        <div class="structure">HTTP JSON
+  → FormRequest (rules)
+  → ProductWriteDto
+  → ProductService / Action
+  → Eloquent Product
+  → DB / JSON response</div>
+
+        <h2 id="rozroznienia">DTO vs Model vs Form Request</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Element</th><th>Rola w L13</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Form Request</strong></td>
+                    <td>Walidacja + authorize na granicy HTTP</td>
+                </tr>
+                <tr>
+                    <td><strong>DTO</strong></td>
+                    <td>Czyste, typowane dane do serwisu (bez HTTP)</td>
+                </tr>
+                <tr>
+                    <td><strong>Eloquent Model</strong></td>
+                    <td>Trwałość, relacje, scopes — nie „pakiet requestu”</td>
+                </tr>
+                <tr>
+                    <td><strong>API Resource</strong></td>
+                    <td>Kształt JSON wyjściowego (opcjonalnie zamiast output DTO)</td>
+                </tr>
+            </tbody>
+        </table>
+        <p>Form Request <em>może</em> zwracać DTO metodą pomocniczą — wtedy kontroler nie skleja tablic ręcznie.</p>
+
+        <h2 id="readonly">Readonly DTO</h2>
+        <div class="code-block"><code>// app/Dto/ProductWriteDto.php
+namespace App\Dto;
+
+final readonly class ProductWriteDto
+{
+    public function __construct(
+        public string $name,
+        public ?string $description,
+        public float $price,
+    ) {}
+}</code></div>
+        <p>W PHP 8.2+ `readonly class` gwarantuje niemutowalność po konstrukcji — idealne na „paczki danych”.</p>
+
+        <h2 id="form-request">Z Form Request do DTO</h2>
+        <div class="code-block"><code>namespace App\Http\Requests;
+
+use App\Dto\ProductWriteDto;
+use Illuminate\Foundation\Http\FormRequest;
+
+class ProductWriteRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'name' =&gt; ['required', 'string', 'min:1', 'max:255'],
+            'description' =&gt; ['nullable', 'string'],
+            'price' =&gt; ['required', 'numeric', 'min:0'],
+        ];
+    }
+
+    public function toDto(): ProductWriteDto
+    {
+        /** @var array{name: string, description?: ?string, price: float|int|string} $data */
+        $data = $this-&gt;validated();
+
+        return new ProductWriteDto(
+            name: trim($data['name']),
+            description: $data['description'] ?? null,
+            price: round((float) $data['price'], 2),
+        );
+    }
+}</code></div>
+        <div class="code-block"><code>// ProductController
+public function store(ProductWriteRequest $request): JsonResponse
+{
+    $product = $this-&gt;products-&gt;create($request-&gt;toDto());
+
+    return response()-&gt;json($product-&gt;toApiArray(), 201);
+}
+
+public function update(ProductWriteRequest $request, Product $product): JsonResponse
+{
+    $product = $this-&gt;products-&gt;replace($product, $request-&gt;toDto());
+
+    return response()-&gt;json($product-&gt;toApiArray());
+}</code></div>
+        <div class="pattern-section"><strong>Dlaczego nie `validated()` prosto do serwisu?</strong>
+        <ul>
+            <li>`array` nie dokumentuje kontraktu w sygnaturze metody,</li>
+            <li>łatwo przekazać surowy request dalej „na skróty”,</li>
+            <li>DTO wymusza świadome zmapowanie pól (np. `trim`, `round`).</li>
+        </ul></div>
+
+        <h2 id="serwis">Serwis przyjmuje DTO</h2>
+        <div class="code-block"><code>namespace App\Services;
+
+use App\Dto\ProductWriteDto;
+use App\Models\Product;
+
+final class ProductService
+{
+    public function create(ProductWriteDto $dto): Product
+    {
+        return Product::query()-&gt;create([
+            'name' =&gt; $dto-&gt;name,
+            'description' =&gt; $dto-&gt;description,
+            'price' =&gt; $dto-&gt;price,
+        ]);
+    }
+
+    public function replace(Product $product, ProductWriteDto $dto): Product
+    {
+        $product-&gt;fill([
+            'name' =&gt; $dto-&gt;name,
+            'description' =&gt; $dto-&gt;description,
+            'price' =&gt; $dto-&gt;price,
+        ]);
+        $product-&gt;save();
+
+        return $product-&gt;fresh() ?? $product;
+    }
+}</code></div>
+        <p>Ten sam `ProductWriteDto` zbudujesz w komendzie Artisan albo teście — bez HTTP:</p>
+        <div class="code-block"><code>$dto = new ProductWriteDto('Telefon', 'Demo', 1999.0);
+$product = $service-&gt;create($dto);</code></div>
+
+        <h2 id="output">DTO / Resource wyjściowe</h2>
+        <p>Na wyjściu Laravel często używa <strong>API Resource</strong> zamiast ręcznego DTO — to też „kształt transferu” do klienta:</p>
+        <div class="code-block"><code>class ProductResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' =&gt; $this-&gt;id,
+            'name' =&gt; $this-&gt;name,
+            'description' =&gt; $this-&gt;description,
+            'price' =&gt; (float) $this-&gt;price,
+            'created_at' =&gt; $this-&gt;created_at?-&gt;toDateTimeString(),
+        ];
+    }
+}
+
+return new ProductResource($product);
+return ProductResource::collection($products);</code></div>
+        <p>Gdy chcesz spójności z vanilla PHP / testami jednostkowymi bez Request: trzymaj `toApiArray()` na modelu albo osobny `ProductResponseDto`.</p>
+
+        <h2 id="spatie">Opcjonalnie: spatie/laravel-data</h2>
+        <p>W większych API popularny jest pakiet <code>spatie/laravel-data</code> — DTO z walidacją, castingiem i `from()` / `toArray()` out of the box. Na start kursu wystarczy ręczny `readonly` DTO + Form Request; pakiet dodawaj, gdy DTO robi się dużo i powtarzalnie.</p>
+
+        <h2 id="anty">Antywzorce</h2>
+        <ul>
+            <li>Przekazywanie `Request` / `FormRequest` do serwisu i Jobów.</li>
+            <li>Eloquent Model użyty jako „DTO requestu” (`$product->fill($request-&gt;all())` bez walidacji).</li>
+            <li>DTO z zapisem do bazy i wysyłką maili w środku.</li>
+            <li>Jeden ogromny `AppData` na wszystkie endpointy.</li>
+        </ul>
+        <ul class="checklist">
+            <li>Form Request waliduje HTTP</li>
+            <li>`toDto()` (lub fabryka) buduje readonly DTO</li>
+            <li>Service/Action type-hintuje DTO</li>
+            <li>Model zostaje przy trwałości / relacjach</li>
+            <li>Output: Resource albo świadomy `toApiArray` / response DTO</li>
+        </ul>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>

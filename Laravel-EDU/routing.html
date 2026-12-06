@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Routing – Laravel 13</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html">Strona główna</a>
+        <a href="architektura.html">Architektura</a>
+        <a href="artisan.html">Artisan</a>
+        <a href="migracje.html">Migracje</a>
+        <a href="routing.html" class="active">Routing</a>
+        <a href="eloquent.html">Eloquent</a>
+        <a href="factories.html">Factories i seedery</a>
+        <a href="dto.html">DTO</a>
+        <a href="wzorce.html">Wzorce</a>
+        <a href="testy.html">Testy</a>
+    </nav>
+
+    <main class="content">
+        <h1>Routing w Laravel 13</h1>
+        <p>Router mapuje metodę HTTP + URI na closure albo akcję kontrolera. Pliki tras ładuje <code>bootstrap/app.php</code> przez <code>withRouting(...)</code>.</p>
+
+        <div class="content-with-sidebar">
+            <aside class="toc-sidebar">
+                <nav class="toc">
+                    <h3>Spis treści</h3>
+                    <ul>
+                        <li><a href="#pliki">Pliki i ładowanie</a></li>
+                        <li><a href="#podstawy">Podstawowe trasy</a></li>
+                        <li><a href="#parametry">Parametry i constraint</a></li>
+                        <li><a href="#grupy">Grupy, prefix, name</a></li>
+                        <li><a href="#binding">Model binding</a></li>
+                        <li><a href="#middleware">Middleware</a></li>
+                        <li><a href="#api">API i resource</a></li>
+                        <li><a href="#l13">Uwagi L13</a></li>
+                    </ul>
+                </nav>
+            </aside>
+            <div class="content-body">
+
+        <h2 id="pliki">Pliki i ładowanie</h2>
+        <ul>
+            <li><code>routes/web.php</code> – UI, sesja, CSRF (middleware group <code>web</code>)</li>
+            <li><code>routes/api.php</code> – JSON API, prefix <code>/api</code>, group <code>api</code> (gdy włączone w <code>withRouting</code>)</li>
+            <li><code>routes/console.php</code> – komendy closure + Schedule</li>
+            <li><code>health: '/up'</code> – healthcheck frameworka</li>
+        </ul>
+        <div class="code-block"><code>-&gt;withRouting(
+    web: __DIR__.'/../routes/web.php',
+    api: __DIR__.'/../routes/api.php',
+    commands: __DIR__.'/../routes/console.php',
+    health: '/up',
+)</code></div>
+        <p>Dodatkowy plik tras (np. webhooks) — callback <code>then:</code> w <code>withRouting</code>.</p>
+
+        <h2 id="podstawy">Podstawowe trasy</h2>
+        <div class="code-block"><code>use App\Http\Controllers\Api\V1\ProductController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/products', [ProductController::class, 'index']);
+Route::post('/products', [ProductController::class, 'store']);
+Route::get('/products/{product}', [ProductController::class, 'show']);
+Route::put('/products/{product}', [ProductController::class, 'update']);
+Route::delete('/products/{product}', [ProductController::class, 'destroy']);
+
+// closure (proste przypadki)
+Route::get('/ping', fn () =&gt; response()-&gt;json(['ok' =&gt; true]));</code></div>
+        <p>Dostępne m.in.: <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code>, <code>delete</code>, <code>options</code>, <code>match</code>, <code>any</code>, <code>redirect</code>, <code>view</code>.</p>
+
+        <h2 id="parametry">Parametry i constraint</h2>
+        <div class="code-block"><code>Route::get('/orders/{order}/items/{item}', ...);
+
+Route::get('/users/{user}', ...)-&gt;whereNumber('user');
+Route::get('/posts/{slug}', ...)-&gt;where('slug', '[a-z0-9-]+');
+Route::get('/{locale}/home', ...)-&gt;whereIn('locale', ['pl', 'en']);</code></div>
+
+        <h2 id="grupy">Grupy, prefix, name</h2>
+        <div class="code-block"><code>Route::prefix('v1')-&gt;name('api.v1.')-&gt;group(function (): void {
+    Route::get('/products', [ProductController::class, 'index'])
+        -&gt;name('products.index');
+
+    Route::middleware('api.key')-&gt;group(function (): void {
+        Route::post('/products', [ProductController::class, 'store'])
+            -&gt;name('products.store');
+    });
+});
+// URL: /api/v1/products  (prefix api z withRouting + v1)
+// name: api.v1.products.index</code></div>
+        <div class="code-block"><code>php artisan route:list
+php artisan route:list --name=api.v1
+php artisan route:list --path=products</code></div>
+
+        <h2 id="binding">Model binding</h2>
+        <p>Parametr <code>{product}</code> + type-hint <code>Product $product</code> → Laravel robi <code>Product::findOrFail($id)</code> (domyślnie po kluczu głównym).</p>
+        <div class="code-block"><code>public function show(Product $product): JsonResponse
+{
+    return response()-&gt;json($product);
+}
+
+// custom key:
+Route::get('/products/{product:sku}', ...);
+// lub w modelu: public function getRouteKeyName(): string { return 'sku'; }</code></div>
+        <p>Brak rekordu → 404 (ModelNotFoundException). W L13 trasy z <code>domain()</code> mają pierwszeństwo przed trasami bez domeny.</p>
+
+        <h2 id="middleware">Middleware</h2>
+        <div class="code-block"><code>Route::post('/products', ...)-&gt;middleware('api.key');
+Route::middleware(['auth:sanctum', 'throttle:60,1'])-&gt;group(...);
+
+// alias w bootstrap/app.php:
+$middleware-&gt;alias(['api.key' =&gt; EnsureApiKey::class]);</code></div>
+        <p>CSRF: w L13 middleware ochronny to <code>PreventRequestForgery</code> (stare aliasy <code>VerifyCsrfToken</code> są deprecated). Trasy <code>api</code> zwykle bez CSRF.</p>
+
+        <h2 id="api">API i resource</h2>
+        <div class="code-block"><code>// jawne 5 endpointów (zalecane na start kursu)
+Route::apiResource('products', ProductController::class);
+// = index, store, show, update, destroy
+// bez create/edit (HTML)</code></div>
+        <p>Dla edukacyjnego API często lepsze są <strong>jawne</strong> <code>get/post/put/delete</code> — widać auth na mutacjach.</p>
+
+        <h2 id="l13">Uwagi Laravel 13</h2>
+        <ul>
+            <li>Rejestracja tras wyłącznie przez <code>bootstrap/app.php</code> (+ ewentualnie <code>then</code>), nie przez stary <code>RouteServiceProvider</code>.</li>
+            <li>Domain routes mają wyższy priorytet dopasowania.</li>
+            <li>Cache tras (<code>route:cache</code>) wymaga, by wszystkie trasy dało się zserializować (closure w trasach utrudniają cache).</li>
+            <li>Fallback: <code>Route::fallback(...)</code> na końcu pliku.</li>
+        </ul>
+        <div class="structure">HTTP request
+  → public/index.php
+  → HTTP Kernel (framework)
+  → middleware global / group / route
+  → router match
+  → controller / closure
+  → response</div>
+
+            </div>
+        </div>
+    </main>
+    <button class="to-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Do góry">↑ Do góry</button>
+</body>
+</html>
