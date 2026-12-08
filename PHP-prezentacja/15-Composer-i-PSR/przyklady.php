@@ -24,7 +24,7 @@ declare(strict_types=1);
 
 /*
 {
-  "autoload": {
+"autoload": {
     "psr-4": {
       "App\\": "app/"
     }

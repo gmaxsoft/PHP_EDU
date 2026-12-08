@@ -1,0 +1,24 @@
+{
+    "name": "maxsoft/composer1",
+    "description": "Przykład Composera",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Maxsoft\\Composer1\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Grzegorz Miśków",
+            "email": "133238725+gmaxsoft@users.noreply.github.com"
+        }
+    ],
+    "require": {
+        "vlucas/phpdotenv": "^5.8",
+        "guzzlehttp/guzzle": "^8.6"
+    },
+    "scripts": {
+        "start": "php src/index.php",
+        "dev": "php src/index.php"
+    }
+}

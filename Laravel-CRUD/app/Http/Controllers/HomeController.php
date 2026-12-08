@@ -9,7 +9,7 @@ class HomeController extends Controller
     public function index(): View
     {
         return view('home', [
-            'message' => 'Witaj w Laravel-CRUD (odpowiednik projektu MVC na Laravel 13).',
+            'message' => 'Witaj w Laravel-CRUD (Laravel 13).',
         ]);
     }
 }

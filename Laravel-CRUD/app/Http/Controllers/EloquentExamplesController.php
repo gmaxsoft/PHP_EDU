@@ -25,6 +25,8 @@ class EloquentExamplesController extends Controller
         // ============================================================
         // AKTYWNY PRZYKŁAD – JOIN przez relację Eloquent (with)
         // ============================================================
+        
+        /*
         $result = Customer::query()
             ->with('regon')
             ->orderBy('name')
@@ -41,7 +43,7 @@ class EloquentExamplesController extends Controller
                 ];
             })
             ->all();
-
+*/
         // --- ten sam JOIN, ale bez mapowania (pełny model → toArray) ---
         // $title = 'with(regon) – normalnie, bez ręcznego map';
         // $result = Customer::query()
@@ -65,14 +67,15 @@ class EloquentExamplesController extends Controller
         //     ->orderBy('name')
         //     ->limit(10)
         //     ->ddRawSql();
-        //
+        
         // $title = 'dd() – SQL + bindings (kończy skrypt)';
-        // Customer::query()
-        //     ->with('regon')
-        //     ->orderBy('name')
-        //     ->limit(5)
-        //     ->dd();
-        //
+        /* Customer::query()
+            ->with('regon')
+            ->orderBy('name')
+            ->limit(5)
+            ->dd();
+        */
+
         // dump bez exit (skrypt idzie dalej):
         // $query = Customer::query()->where('city', 'Warszawa')->limit(10);
         // $query->dumpRawSql();
@@ -115,15 +118,18 @@ class EloquentExamplesController extends Controller
         // ];
 
         // --- 6) leftJoin Query Builder ---
-        // $title = 'leftJoin Query Builder (customers + regon)';
-        // $result = DB::table('customers as c')
-        //     ->leftJoin('customers_regon as r', 'r.customer_id', '=', 'c.id')
-        //     ->select('c.id', 'c.name', 'c.krs', 'r.regon', 'r.legal_form')
-        //     ->orderBy('c.name')
-        //     ->limit(5)
-        //     ->get()
-        //     ->map(static fn ($row) => (array) $row)
-        //     ->all();
+         $title = 'leftJoin Query Builder (customers + regon)';
+         $result = DB::table('customers as c')
+             ->leftJoin('customers_regon as r', 'r.customer_id', '=', 'c.id')
+             ->select('c.id', 'c.name', 'c.krs', 'r.regon', 'r.legal_form')
+             ->orderBy('c.name')
+             ->limit(5)->ddRawSql()
+             ->get()
+             ->map(static fn ($row) => (array) $row)
+             ->all();
+
+        //"select `c`.`id`, `c`.`name`, `c`.`krs`, `r`.`regon`, `r`.`legal_form` from `customers` as `c` 
+        // left join `customers_regon` as `r` on `r`.`customer_id` = `c`.`id`
 
         // --- 7) whereHas(regon) ---
         // $title = 'whereHas(regon)';

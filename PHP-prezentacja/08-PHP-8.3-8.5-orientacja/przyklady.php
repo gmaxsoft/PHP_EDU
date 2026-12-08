@@ -67,7 +67,8 @@ class Child extends Base
 // – odczyt publiczny, zapis tylko wewnątrz klasy.
 // Na PHP < 8.4 → ParseError (nie odkomentowuj poniżej wersji).
 
-// PHP 8.4: public private(set) string $name; // Zadziała na PHP 8.4+
+//PHP 8.4: 
+public private(set) string $name; // Zadziała na PHP 8.4+
 
 // ------------------------------------------------------------
 // Pipe operator |> (PHP 8.5) – o co chodzi?

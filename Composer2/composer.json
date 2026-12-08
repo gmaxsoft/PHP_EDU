@@ -1,0 +1,24 @@
+{
+    "name": "maxsoft/composer2",
+    "description": "Przykład  pobierania danych z Excela",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Maxsoft\\Composer2\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Grzegorz Miśków",
+            "email": "133238725+gmaxsoft@users.noreply.github.com"
+        }
+    ],
+    "require": {
+        "phpoffice/phpspreadsheet": "^5.12",
+        "vlucas/phpdotenv": "^5.8"
+    },
+    "scripts": {
+        "start": "php src/index.php",
+        "dev": "php src/index.php"
+    }
+}
